@@ -407,6 +407,28 @@
         margin: 8px 0 0;
       }
 
+      .helper-card {
+        margin-top: 16px;
+        padding: 16px;
+        border-radius: 22px;
+        border: 1px dashed rgba(20, 32, 51, 0.14);
+        background: rgba(255, 255, 255, 0.68);
+        display: grid;
+        gap: 10px;
+      }
+
+      .mini-title {
+        margin: 0;
+        font-size: 16px;
+      }
+
+      .helper-note {
+        margin: 0;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.5;
+      }
+
       .card-row-actions {
         display: flex;
         flex-wrap: wrap;
@@ -427,6 +449,32 @@
         border-radius: 22px;
         background: rgba(255, 255, 255, 0.65);
         text-align: center;
+      }
+
+      .status-note {
+        margin-top: 16px;
+        padding: 14px 16px;
+        border-radius: 18px;
+        border: 1px solid rgba(20, 32, 51, 0.08);
+        background: rgba(255, 255, 255, 0.8);
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .status-note.success {
+        background: rgba(18, 168, 100, 0.1);
+        border-color: rgba(18, 168, 100, 0.2);
+        color: #0d7c4a;
+      }
+
+      .status-note.danger {
+        background: rgba(234, 78, 78, 0.1);
+        border-color: rgba(234, 78, 78, 0.2);
+        color: #b13030;
+      }
+
+      .file-input {
+        display: none;
       }
 
       @media (max-width: 980px) {
@@ -578,6 +626,64 @@
                   </button>
                 </div>
               </form>
+
+              <section class="helper-card">
+                <h3 class="mini-title">일괄 카드 만들기</h3>
+                <p class="helper-note">
+                  `apple - 사과`처럼 한 줄씩 붙여넣거나, `.txt`, `.csv`, `.json` 파일을
+                  불러와서 한 번에 카드를 만들 수 있어요.
+                </p>
+                <textarea
+                  class="textarea"
+                  id="bulkImportInput"
+                  placeholder="apple - 사과&#10;book - 책&#10;river - 강"
+                ></textarea>
+                <div class="row">
+                  <button class="button button-primary" id="importTextBtn" type="button">
+                    텍스트로 카드 추가
+                  </button>
+                  <button class="button button-ghost" id="clearBulkBtn" type="button">
+                    입력 지우기
+                  </button>
+                </div>
+                <button class="button button-soft" id="importCardsFileBtn" type="button">
+                  파일로 카드 추가
+                </button>
+              </section>
+
+              <section class="helper-card">
+                <h3 class="mini-title">백업</h3>
+                <p class="helper-note">
+                  전체 폴더와 학습 기록을 JSON 파일로 내보내고, 나중에 다시 불러올 수 있어요.
+                </p>
+                <div class="row">
+                  <button class="button button-soft" id="exportBackupBtn" type="button">
+                    백업 내보내기
+                  </button>
+                  <button class="button button-ghost" id="importBackupBtn" type="button">
+                    백업 불러오기
+                  </button>
+                </div>
+                <p class="helper-note">
+                  백업 불러오기는 현재 데이터 전체를 백업 내용으로 교체해요.
+                </p>
+              </section>
+
+              <input
+                class="file-input"
+                id="cardsFileInput"
+                type="file"
+                accept=".txt,.csv,.json,text/plain,text/csv,application/json"
+              />
+              <input
+                class="file-input"
+                id="backupFileInput"
+                type="file"
+                accept=".json,application/json"
+              />
+              <div class="status-note" id="importStatus">
+                텍스트로 카드 여러 장을 한 번에 만들거나, 백업 파일을 저장해둘 수 있어요.
+              </div>
             </div>
 
             <div class="panel editor-panel">
@@ -619,6 +725,15 @@
       const saveCardBtn = document.getElementById("saveCardBtn");
       const cancelEditBtn = document.getElementById("cancelEditBtn");
       const cardList = document.getElementById("cardList");
+      const bulkImportInput = document.getElementById("bulkImportInput");
+      const importTextBtn = document.getElementById("importTextBtn");
+      const clearBulkBtn = document.getElementById("clearBulkBtn");
+      const importCardsFileBtn = document.getElementById("importCardsFileBtn");
+      const cardsFileInput = document.getElementById("cardsFileInput");
+      const exportBackupBtn = document.getElementById("exportBackupBtn");
+      const importBackupBtn = document.getElementById("importBackupBtn");
+      const backupFileInput = document.getElementById("backupFileInput");
+      const importStatus = document.getElementById("importStatus");
 
       let state = loadState();
       repairState();
@@ -761,16 +876,7 @@
             card.back = back;
           }
         } else {
-          deck.cards.unshift({
-            id: uid("card"),
-            front,
-            back,
-            stats: {
-              known: 0,
-              unknown: 0,
-              lastResult: null,
-            },
-          });
+          deck.cards.unshift(makeCard(front, back));
         }
 
         state.editorCardId = null;
@@ -784,6 +890,81 @@
         frontInput.value = "";
         backInput.value = "";
         renderEditorForm();
+      });
+
+      importTextBtn.addEventListener("click", () => {
+        importCardsFromRawText(bulkImportInput.value, "텍스트");
+      });
+
+      clearBulkBtn.addEventListener("click", () => {
+        bulkImportInput.value = "";
+        setImportStatus("붙여넣기 입력을 비웠어요.", "neutral");
+      });
+
+      importCardsFileBtn.addEventListener("click", () => {
+        cardsFileInput.click();
+      });
+
+      cardsFileInput.addEventListener("change", async (event) => {
+        const file = event.target.files?.[0];
+        if (!file) {
+          return;
+        }
+
+        try {
+          const rawText = await file.text();
+          importCardsFromRawText(rawText, file.name);
+        } catch (error) {
+          setImportStatus("파일을 읽지 못했어요. 다시 한 번 선택해줘.", "danger");
+        } finally {
+          event.target.value = "";
+        }
+      });
+
+      exportBackupBtn.addEventListener("click", () => {
+        exportBackup();
+      });
+
+      importBackupBtn.addEventListener("click", () => {
+        backupFileInput.click();
+      });
+
+      backupFileInput.addEventListener("change", async (event) => {
+        const file = event.target.files?.[0];
+        if (!file) {
+          return;
+        }
+
+        try {
+          const rawText = await file.text();
+          const parsed = JSON.parse(rawText);
+          const nextState = extractBackupState(parsed);
+
+          if (!nextState) {
+            throw new Error("invalid-backup");
+          }
+
+          const shouldReplace = window.confirm(
+            "백업을 불러오면 현재 폴더와 카드, 학습 기록이 백업 내용으로 바뀌어요. 계속할까요?"
+          );
+
+          if (!shouldReplace) {
+            setImportStatus("백업 불러오기를 취소했어요.", "neutral");
+            return;
+          }
+
+          state = nextState;
+          repairState();
+          render();
+          setImportStatus(
+            `백업에서 ${state.decks.length}개 폴더를 불러왔어요.`,
+            "success"
+          );
+        } catch (error) {
+          setImportStatus("백업 파일 형식을 읽지 못했어요. JSON 백업 파일인지 확인해줘.", "danger");
+        } finally {
+          event.target.value = "";
+        }
       });
 
       cardList.addEventListener("click", (event) => {
@@ -830,6 +1011,22 @@
         return `${prefix}-${Math.random().toString(36).slice(2, 8)}-${Date.now().toString(36)}`;
       }
 
+      function makeCard(front, back, stats = {}) {
+        return {
+          id: uid("card"),
+          front,
+          back,
+          stats: {
+            known: Number(stats.known) || 0,
+            unknown: Number(stats.unknown) || 0,
+            lastResult:
+              stats.lastResult === "known" || stats.lastResult === "unknown"
+                ? stats.lastResult
+                : null,
+          },
+        };
+      }
+
       function makeStarterDecks() {
         const starterDeckId = uid("deck");
         return [
@@ -837,24 +1034,9 @@
             id: starterDeckId,
             name: "기본 폴더",
             cards: [
-              {
-                id: uid("card"),
-                front: "apple",
-                back: "사과",
-                stats: { known: 0, unknown: 0, lastResult: null },
-              },
-              {
-                id: uid("card"),
-                front: "planet",
-                back: "행성",
-                stats: { known: 0, unknown: 0, lastResult: null },
-              },
-              {
-                id: uid("card"),
-                front: "gratitude",
-                back: "감사함",
-                stats: { known: 0, unknown: 0, lastResult: null },
-              },
+              makeCard("apple", "사과"),
+              makeCard("planet", "행성"),
+              makeCard("gratitude", "감사함"),
             ],
           },
         ];
@@ -893,6 +1075,266 @@
 
       function saveState() {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+
+      function setImportStatus(message, tone = "neutral") {
+        importStatus.textContent = message;
+        importStatus.className = "status-note";
+        if (tone === "success" || tone === "danger") {
+          importStatus.classList.add(tone);
+        }
+      }
+
+      function normalizeImportedCards(rawCards) {
+        if (!Array.isArray(rawCards)) {
+          return [];
+        }
+
+        return rawCards
+          .map((card) => ({
+            front: String(card?.front || "").trim(),
+            back: String(card?.back || "").trim(),
+          }))
+          .filter((card) => card.front && card.back);
+      }
+
+      function splitCsvLine(line) {
+        const cells = [];
+        let current = "";
+        let inQuotes = false;
+
+        for (let index = 0; index < line.length; index += 1) {
+          const character = line[index];
+          const nextCharacter = line[index + 1];
+
+          if (character === '"') {
+            if (inQuotes && nextCharacter === '"') {
+              current += '"';
+              index += 1;
+            } else {
+              inQuotes = !inQuotes;
+            }
+            continue;
+          }
+
+          if (character === "," && !inQuotes) {
+            cells.push(current.trim());
+            current = "";
+            continue;
+          }
+
+          current += character;
+        }
+
+        cells.push(current.trim());
+        return cells;
+      }
+
+      function parseCardsFromCsv(rawText) {
+        const lines = rawText
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter(Boolean);
+
+        if (!lines.length) {
+          return { cards: [], invalidCount: 0 };
+        }
+
+        const firstLine = splitCsvLine(lines[0]).map((item) => item.toLowerCase());
+        const hasHeader = firstLine[0] === "front" && firstLine[1] === "back";
+        const dataLines = hasHeader ? lines.slice(1) : lines;
+
+        const cards = [];
+        let invalidCount = 0;
+
+        dataLines.forEach((line) => {
+          const parts = splitCsvLine(line);
+          const front = String(parts[0] || "").trim();
+          const back = String(parts.slice(1).join(",") || "").trim();
+
+          if (!front || !back) {
+            invalidCount += 1;
+            return;
+          }
+
+          cards.push({ front, back });
+        });
+
+        return { cards, invalidCount };
+      }
+
+      function splitPairLine(line) {
+        const separators = [
+          /\t+/,
+          /\s+\|\s+/,
+          /\s+->\s+/,
+          /\s+=>\s+/,
+          /\s+[—–-]\s+/,
+          /\s+:\s+/,
+        ];
+
+        for (const separator of separators) {
+          const parts = line.split(separator);
+          if (parts.length >= 2) {
+            return {
+              front: parts[0].trim(),
+              back: parts.slice(1).join(" ").trim(),
+            };
+          }
+        }
+
+        return null;
+      }
+
+      function parseCardsFromLines(rawText) {
+        const lines = rawText
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter(Boolean);
+
+        const cards = [];
+        let invalidCount = 0;
+
+        lines.forEach((line) => {
+          const pair = splitPairLine(line);
+          if (!pair || !pair.front || !pair.back) {
+            invalidCount += 1;
+            return;
+          }
+          cards.push(pair);
+        });
+
+        return { cards, invalidCount };
+      }
+
+      function parseCardsFromRawText(rawText) {
+        const text = String(rawText || "").trim();
+        if (!text) {
+          return { cards: [], invalidCount: 0 };
+        }
+
+        try {
+          const parsed = JSON.parse(text);
+          const jsonCards = normalizeImportedCards(
+            Array.isArray(parsed) ? parsed : parsed?.cards || parsed?.data?.cards || []
+          );
+          if (jsonCards.length) {
+            return { cards: jsonCards, invalidCount: 0 };
+          }
+        } catch (error) {
+          // Fall through to text parsing.
+        }
+
+        const header = text.split(/\r?\n/)[0] || "";
+        if (/^\s*front\s*,\s*back\s*$/i.test(header)) {
+          return parseCardsFromCsv(text);
+        }
+
+        const csvLike = text.includes(",") && text.includes("\n") && !text.includes(" - ");
+        if (csvLike) {
+          const csvResult = parseCardsFromCsv(text);
+          if (csvResult.cards.length) {
+            return csvResult;
+          }
+        }
+
+        return parseCardsFromLines(text);
+      }
+
+      function importCardsFromRawText(rawText, sourceLabel) {
+        const deck = getSelectedDeck();
+        if (!deck) {
+          setImportStatus("먼저 폴더를 하나 선택해줘.", "danger");
+          return;
+        }
+
+        const parsed = parseCardsFromRawText(rawText);
+        if (!parsed.cards.length) {
+          setImportStatus(
+            `${sourceLabel}에서 카드 형식을 읽지 못했어요. \`apple - 사과\` 형식인지 확인해줘.`,
+            "danger"
+          );
+          return;
+        }
+
+        const existingPairs = new Set(
+          deck.cards.map((card) => `${card.front}\u0000${card.back}`.toLowerCase())
+        );
+
+        let addedCount = 0;
+        let duplicateCount = 0;
+
+        parsed.cards
+          .slice()
+          .reverse()
+          .forEach((card) => {
+            const key = `${card.front}\u0000${card.back}`.toLowerCase();
+            if (existingPairs.has(key)) {
+              duplicateCount += 1;
+              return;
+            }
+
+            existingPairs.add(key);
+            deck.cards.unshift(makeCard(card.front, card.back));
+            addedCount += 1;
+          });
+
+        if (!addedCount) {
+          setImportStatus(
+            "읽을 수 있는 카드는 있었지만, 같은 내용이 이미 있어서 새로 추가되진 않았어요.",
+            "danger"
+          );
+          return;
+        }
+
+        state.editorCardId = null;
+        restartStudy({ preserveWrongMemory: true });
+
+        const skippedCount = duplicateCount + parsed.invalidCount;
+        const detail = skippedCount
+          ? `추가 ${addedCount}장, 건너뜀 ${skippedCount}장`
+          : `${addedCount}장을 추가했어요.`;
+        setImportStatus(`${sourceLabel}에서 카드 ${detail}`, "success");
+      }
+
+      function exportBackup() {
+        const payload = {
+          app: "flashcard-study-app",
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          data: state,
+        };
+
+        const blob = new Blob([JSON.stringify(payload, null, 2)], {
+          type: "application/json",
+        });
+        const downloadUrl = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        const stamp = new Date().toISOString().slice(0, 10);
+
+        anchor.href = downloadUrl;
+        anchor.download = `flashcard-study-backup-${stamp}.json`;
+        document.body.append(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+
+        setImportStatus(
+          "백업 파일을 내보냈어요. 파일 앱이나 다운로드 폴더에 저장해두면 돼요.",
+          "success"
+        );
+      }
+
+      function extractBackupState(parsed) {
+        if (parsed?.data?.decks) {
+          return parsed.data;
+        }
+
+        if (parsed?.decks) {
+          return parsed;
+        }
+
+        return null;
       }
 
       function sanitizeCard(card) {
