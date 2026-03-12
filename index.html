@@ -1,0 +1,1297 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta
+      name="description"
+      content="폴더별 저장과 학습 진도 추적이 가능한 개인용 플래시카드 앱"
+    />
+    <title>Flashcard Study</title>
+    <style>
+      :root {
+        --safe-top: calc(env(safe-area-inset-top, 0px) + 14px);
+        --safe-bottom: max(env(safe-area-inset-bottom, 0px), 20px);
+        --bg: #f4f7fb;
+        --panel: rgba(255, 255, 255, 0.86);
+        --panel-strong: #ffffff;
+        --text: #142033;
+        --muted: #66738a;
+        --line: rgba(20, 32, 51, 0.1);
+        --brand: #3a6af7;
+        --brand-soft: rgba(58, 106, 247, 0.14);
+        --success: #12a864;
+        --danger: #ea4e4e;
+        --shadow: 0 20px 50px rgba(33, 47, 79, 0.12);
+      }
+
+      * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background:
+          radial-gradient(circle at top right, rgba(58, 106, 247, 0.12), transparent 28%),
+          radial-gradient(circle at bottom left, rgba(18, 168, 100, 0.1), transparent 24%),
+          var(--bg);
+        color: var(--text);
+        font-family:
+          "SF Pro Display",
+          "Apple SD Gothic Neo",
+          "Noto Sans KR",
+          "Segoe UI",
+          sans-serif;
+      }
+
+      body {
+        padding: var(--safe-top) 16px var(--safe-bottom);
+      }
+
+      button,
+      input,
+      textarea {
+        font: inherit;
+      }
+
+      button {
+        border: 0;
+        border-radius: 18px;
+        cursor: pointer;
+      }
+
+      .app-shell {
+        width: min(1180px, 100%);
+        margin: 0 auto;
+      }
+
+      .hero {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 16px;
+      }
+
+      .hero-copy h1 {
+        margin: 0;
+        font-size: clamp(28px, 5vw, 40px);
+        line-height: 1;
+      }
+
+      .hero-copy p {
+        margin: 10px 0 0;
+        color: var(--muted);
+        font-size: 15px;
+      }
+
+      .save-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 16px;
+        border-radius: 999px;
+        background: var(--panel);
+        box-shadow: var(--shadow);
+        border: 1px solid rgba(255, 255, 255, 0.65);
+        color: var(--muted);
+        font-size: 14px;
+        white-space: nowrap;
+      }
+
+      .save-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        background: var(--success);
+        box-shadow: 0 0 0 6px rgba(18, 168, 100, 0.12);
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: 320px minmax(0, 1fr);
+        gap: 16px;
+      }
+
+      .panel {
+        background: var(--panel);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.72);
+        box-shadow: var(--shadow);
+        border-radius: 28px;
+      }
+
+      .sidebar,
+      .workspace {
+        padding: 18px;
+      }
+
+      .section-title {
+        margin: 0 0 14px;
+        font-size: 18px;
+      }
+
+      .section-subtitle {
+        margin: 0 0 16px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .stack {
+        display: grid;
+        gap: 12px;
+      }
+
+      .deck-form,
+      .card-form {
+        display: grid;
+        gap: 10px;
+      }
+
+      .field,
+      .textarea,
+      .deck-item,
+      .card-row,
+      .study-card,
+      .stat-card {
+        border: 1px solid var(--line);
+      }
+
+      .field,
+      .textarea {
+        width: 100%;
+        padding: 14px 16px;
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.94);
+        color: var(--text);
+      }
+
+      .textarea {
+        min-height: 88px;
+        resize: vertical;
+      }
+
+      .row {
+        display: flex;
+        gap: 10px;
+      }
+
+      .row > * {
+        flex: 1;
+      }
+
+      .button {
+        min-height: 52px;
+        padding: 14px 18px;
+        font-weight: 700;
+        transition: transform 0.14s ease, opacity 0.14s ease, background 0.14s ease;
+      }
+
+      .button:active {
+        transform: scale(0.98);
+      }
+
+      .button-primary {
+        background: linear-gradient(135deg, #3867f4, #5e8cff);
+        color: #fff;
+      }
+
+      .button-soft {
+        background: var(--brand-soft);
+        color: var(--brand);
+      }
+
+      .button-danger {
+        background: rgba(234, 78, 78, 0.12);
+        color: var(--danger);
+      }
+
+      .button-ghost {
+        background: rgba(255, 255, 255, 0.78);
+        color: var(--text);
+      }
+
+      .button[disabled] {
+        opacity: 0.45;
+        cursor: default;
+      }
+
+      .deck-list,
+      .card-list {
+        display: grid;
+        gap: 10px;
+      }
+
+      .deck-item {
+        width: 100%;
+        padding: 14px 16px;
+        border-radius: 20px;
+        text-align: left;
+        background: rgba(255, 255, 255, 0.9);
+      }
+
+      .deck-item.active {
+        border-color: rgba(58, 106, 247, 0.34);
+        background: rgba(58, 106, 247, 0.1);
+      }
+
+      .deck-item strong,
+      .card-row strong {
+        display: block;
+      }
+
+      .deck-item small,
+      .card-row small,
+      .meta-note,
+      .empty-note {
+        color: var(--muted);
+      }
+
+      .deck-actions {
+        display: flex;
+        gap: 10px;
+      }
+
+      .workspace {
+        display: grid;
+        gap: 16px;
+      }
+
+      .study-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
+        gap: 16px;
+      }
+
+      .study-panel,
+      .editor-panel,
+      .stats-panel {
+        padding: 18px;
+      }
+
+      .status-row,
+      .toggle-row,
+      .action-row,
+      .summary-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 11px 14px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.94);
+        border: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .pill.active {
+        border-color: rgba(58, 106, 247, 0.3);
+        background: var(--brand-soft);
+        color: var(--brand);
+      }
+
+      .progress-block {
+        margin: 16px 0;
+      }
+
+      .progress-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 8px;
+        font-size: 14px;
+        color: var(--muted);
+      }
+
+      .progress-track {
+        height: 12px;
+        border-radius: 999px;
+        background: rgba(20, 32, 51, 0.08);
+        overflow: hidden;
+      }
+
+      .progress-fill {
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(135deg, #12a864, #3cd183);
+        transition: width 0.2s ease;
+      }
+
+      .study-card {
+        min-height: 280px;
+        padding: 24px;
+        border-radius: 28px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 255, 0.98));
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
+      .study-card[data-empty="true"] {
+        justify-content: center;
+        text-align: center;
+      }
+
+      .card-side {
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--brand);
+      }
+
+      .card-content {
+        font-size: clamp(28px, 4vw, 42px);
+        line-height: 1.22;
+        font-weight: 800;
+        word-break: keep-all;
+      }
+
+      .card-back-hint {
+        font-size: 14px;
+        color: var(--muted);
+      }
+
+      .stat-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .stat-card {
+        padding: 14px;
+        border-radius: 20px;
+        background: rgba(255, 255, 255, 0.92);
+      }
+
+      .stat-card span {
+        display: block;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .stat-card strong {
+        display: block;
+        margin-top: 6px;
+        font-size: 24px;
+      }
+
+      .editor-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+        gap: 16px;
+      }
+
+      .card-row {
+        padding: 14px;
+        border-radius: 22px;
+        background: rgba(255, 255, 255, 0.92);
+      }
+
+      .card-row p {
+        margin: 8px 0 0;
+      }
+
+      .card-row-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+      }
+
+      .mini-button {
+        padding: 10px 12px;
+        border-radius: 14px;
+        font-size: 13px;
+        font-weight: 700;
+      }
+
+      .empty-box {
+        padding: 18px;
+        border: 1px dashed rgba(20, 32, 51, 0.18);
+        border-radius: 22px;
+        background: rgba(255, 255, 255, 0.65);
+        text-align: center;
+      }
+
+      @media (max-width: 980px) {
+        .layout,
+        .study-grid,
+        .editor-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 640px) {
+        body {
+          padding-inline: 12px;
+        }
+
+        .hero {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+
+        .sidebar,
+        .workspace,
+        .study-panel,
+        .editor-panel,
+        .stats-panel {
+          padding: 16px;
+        }
+
+        .card-content {
+          font-size: 28px;
+        }
+
+        .stat-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="hero">
+        <div class="hero-copy">
+          <h1>Flashcard Study</h1>
+          <p>폴더별로 카드를 저장하고, 같은 기기에서 이어서 공부할 수 있어요.</p>
+        </div>
+        <div class="save-pill">
+          <span class="save-dot" aria-hidden="true"></span>
+          이 기기에 자동 저장됨
+        </div>
+      </header>
+
+      <div class="layout">
+        <aside class="panel sidebar">
+          <h2 class="section-title">폴더</h2>
+          <p class="section-subtitle">과목별, 주제별로 따로 저장해둘 수 있어요.</p>
+
+          <form class="deck-form" id="deckForm">
+            <input
+              class="field"
+              id="deckNameInput"
+              name="deckName"
+              type="text"
+              placeholder="새 폴더 이름"
+              maxlength="40"
+              required
+            />
+            <button class="button button-primary" type="submit">폴더 추가</button>
+          </form>
+
+          <div class="deck-actions" style="margin: 14px 0 16px">
+            <button class="button button-soft" id="renameDeckBtn" type="button">
+              이름 바꾸기
+            </button>
+            <button class="button button-danger" id="deleteDeckBtn" type="button">
+              폴더 삭제
+            </button>
+          </div>
+
+          <div class="deck-list" id="deckList"></div>
+        </aside>
+
+        <section class="workspace">
+          <section class="study-grid">
+            <div class="panel study-panel">
+              <div class="status-row" id="statusRow"></div>
+
+              <div class="progress-block">
+                <div class="progress-head">
+                  <span id="progressLabel">진도 0 / 0</span>
+                  <span id="sessionLabel">이번 세션</span>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill" id="progressFill"></div>
+                </div>
+              </div>
+
+              <div class="toggle-row" style="margin-bottom: 14px">
+                <button class="pill" id="shuffleToggle" type="button">랜덤 섞기</button>
+                <button class="pill" id="wrongOnlyToggle" type="button">오답만 다시 보기</button>
+                <button class="pill" id="restartStudyBtn" type="button">세션 다시 시작</button>
+              </div>
+
+              <article class="study-card" id="studyCard" role="button" tabindex="0"></article>
+
+              <div class="action-row" style="margin-top: 14px">
+                <button class="button button-ghost" id="flipBtn" type="button">앞/뒤 뒤집기</button>
+                <button class="button button-danger" id="unknownBtn" type="button">모름</button>
+                <button class="button button-primary" id="knownBtn" type="button">앎</button>
+              </div>
+            </div>
+
+            <div class="panel stats-panel">
+              <h2 class="section-title">학습 현황</h2>
+              <p class="section-subtitle">폴더별 학습 상태와 현재 세션 결과를 같이 보여줘요.</p>
+              <div class="stat-grid" id="statGrid"></div>
+              <div class="empty-box" id="studyHint" style="margin-top: 14px"></div>
+            </div>
+          </section>
+
+          <section class="editor-grid">
+            <div class="panel editor-panel">
+              <h2 class="section-title">카드 추가 / 수정</h2>
+              <p class="section-subtitle">앞면과 뒷면을 적으면 바로 저장돼요.</p>
+
+              <form class="card-form" id="cardForm">
+                <input
+                  class="field"
+                  id="frontInput"
+                  name="front"
+                  type="text"
+                  placeholder="앞면"
+                  maxlength="120"
+                  required
+                />
+                <textarea
+                  class="textarea"
+                  id="backInput"
+                  name="back"
+                  placeholder="뒷면"
+                  maxlength="240"
+                  required
+                ></textarea>
+                <div class="row">
+                  <button class="button button-primary" id="saveCardBtn" type="submit">
+                    카드 저장
+                  </button>
+                  <button class="button button-ghost" id="cancelEditBtn" type="button">
+                    입력 초기화
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div class="panel editor-panel">
+              <h2 class="section-title">카드 목록</h2>
+              <p class="section-subtitle">수정, 삭제도 여기서 바로 할 수 있어요.</p>
+              <div class="card-list" id="cardList"></div>
+            </div>
+          </section>
+        </section>
+      </div>
+    </main>
+
+    <script>
+      const STORAGE_KEY = "flashcard-study-app-v1";
+
+      const deckForm = document.getElementById("deckForm");
+      const deckNameInput = document.getElementById("deckNameInput");
+      const renameDeckBtn = document.getElementById("renameDeckBtn");
+      const deleteDeckBtn = document.getElementById("deleteDeckBtn");
+      const deckList = document.getElementById("deckList");
+
+      const statusRow = document.getElementById("statusRow");
+      const progressLabel = document.getElementById("progressLabel");
+      const sessionLabel = document.getElementById("sessionLabel");
+      const progressFill = document.getElementById("progressFill");
+      const shuffleToggle = document.getElementById("shuffleToggle");
+      const wrongOnlyToggle = document.getElementById("wrongOnlyToggle");
+      const restartStudyBtn = document.getElementById("restartStudyBtn");
+      const studyCard = document.getElementById("studyCard");
+      const flipBtn = document.getElementById("flipBtn");
+      const unknownBtn = document.getElementById("unknownBtn");
+      const knownBtn = document.getElementById("knownBtn");
+      const statGrid = document.getElementById("statGrid");
+      const studyHint = document.getElementById("studyHint");
+
+      const cardForm = document.getElementById("cardForm");
+      const frontInput = document.getElementById("frontInput");
+      const backInput = document.getElementById("backInput");
+      const saveCardBtn = document.getElementById("saveCardBtn");
+      const cancelEditBtn = document.getElementById("cancelEditBtn");
+      const cardList = document.getElementById("cardList");
+
+      let state = loadState();
+      repairState();
+      render();
+
+      deckForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const name = deckNameInput.value.trim();
+        if (!name) {
+          return;
+        }
+
+        const deck = {
+          id: uid("deck"),
+          name,
+          cards: [],
+        };
+
+        state.decks.unshift(deck);
+        state.selectedDeckId = deck.id;
+        state.study.deckId = deck.id;
+        state.editorCardId = null;
+        restartStudy({ preserveWrongMemory: false });
+        deckNameInput.value = "";
+        frontInput.focus();
+      });
+
+      renameDeckBtn.addEventListener("click", () => {
+        const deck = getSelectedDeck();
+        if (!deck) {
+          return;
+        }
+
+        const nextName = window.prompt("폴더 이름을 바꿀까요?", deck.name);
+        if (!nextName) {
+          return;
+        }
+
+        deck.name = nextName.trim() || deck.name;
+        saveAndRender();
+      });
+
+      deleteDeckBtn.addEventListener("click", () => {
+        const deck = getSelectedDeck();
+        if (!deck) {
+          return;
+        }
+
+        const shouldDelete = window.confirm(`"${deck.name}" 폴더를 삭제할까요? 카드도 함께 삭제돼요.`);
+        if (!shouldDelete) {
+          return;
+        }
+
+        state.decks = state.decks.filter((item) => item.id !== deck.id);
+        if (!state.decks.length) {
+          state.decks = makeStarterDecks();
+        }
+        state.selectedDeckId = state.decks[0].id;
+        state.editorCardId = null;
+        restartStudy({ preserveWrongMemory: false });
+      });
+
+      deckList.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-deck-id]");
+        if (!button) {
+          return;
+        }
+
+        state.selectedDeckId = button.dataset.deckId;
+        state.editorCardId = null;
+        restartStudy({ preserveWrongMemory: false });
+      });
+
+      shuffleToggle.addEventListener("click", () => {
+        state.study.shuffle = !state.study.shuffle;
+        restartStudy({ preserveWrongMemory: true });
+      });
+
+      wrongOnlyToggle.addEventListener("click", () => {
+        state.study.wrongOnly = !state.study.wrongOnly;
+        restartStudy({ preserveWrongMemory: true });
+      });
+
+      restartStudyBtn.addEventListener("click", () => {
+        restartStudy({ preserveWrongMemory: true });
+      });
+
+      flipBtn.addEventListener("click", () => {
+        if (!getCurrentCard()) {
+          return;
+        }
+        state.study.flipped = !state.study.flipped;
+        saveAndRender(false);
+      });
+
+      unknownBtn.addEventListener("click", () => {
+        answerCurrentCard("unknown");
+      });
+
+      knownBtn.addEventListener("click", () => {
+        answerCurrentCard("known");
+      });
+
+      studyCard.addEventListener("click", () => {
+        if (!getCurrentCard()) {
+          return;
+        }
+        state.study.flipped = !state.study.flipped;
+        saveAndRender(false);
+      });
+
+      studyCard.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          if (!getCurrentCard()) {
+            return;
+          }
+          state.study.flipped = !state.study.flipped;
+          saveAndRender(false);
+        }
+      });
+
+      cardForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const deck = getSelectedDeck();
+        if (!deck) {
+          return;
+        }
+
+        const front = frontInput.value.trim();
+        const back = backInput.value.trim();
+        if (!front || !back) {
+          return;
+        }
+
+        if (state.editorCardId) {
+          const card = deck.cards.find((item) => item.id === state.editorCardId);
+          if (card) {
+            card.front = front;
+            card.back = back;
+          }
+        } else {
+          deck.cards.unshift({
+            id: uid("card"),
+            front,
+            back,
+            stats: {
+              known: 0,
+              unknown: 0,
+              lastResult: null,
+            },
+          });
+        }
+
+        state.editorCardId = null;
+        frontInput.value = "";
+        backInput.value = "";
+        restartStudy({ preserveWrongMemory: true });
+      });
+
+      cancelEditBtn.addEventListener("click", () => {
+        state.editorCardId = null;
+        frontInput.value = "";
+        backInput.value = "";
+        renderEditorForm();
+      });
+
+      cardList.addEventListener("click", (event) => {
+        const actionButton = event.target.closest("[data-action]");
+        if (!actionButton) {
+          return;
+        }
+
+        const deck = getSelectedDeck();
+        if (!deck) {
+          return;
+        }
+
+        const cardId = actionButton.dataset.cardId;
+        const card = deck.cards.find((item) => item.id === cardId);
+        if (!card) {
+          return;
+        }
+
+        if (actionButton.dataset.action === "edit") {
+          state.editorCardId = card.id;
+          renderEditorForm();
+          frontInput.focus();
+          return;
+        }
+
+        if (actionButton.dataset.action === "delete") {
+          const shouldDelete = window.confirm(`"${card.front}" 카드를 삭제할까요?`);
+          if (!shouldDelete) {
+            return;
+          }
+
+          deck.cards = deck.cards.filter((item) => item.id !== card.id);
+          if (state.editorCardId === card.id) {
+            state.editorCardId = null;
+            frontInput.value = "";
+            backInput.value = "";
+          }
+          restartStudy({ preserveWrongMemory: true });
+        }
+      });
+
+      function uid(prefix) {
+        return `${prefix}-${Math.random().toString(36).slice(2, 8)}-${Date.now().toString(36)}`;
+      }
+
+      function makeStarterDecks() {
+        const starterDeckId = uid("deck");
+        return [
+          {
+            id: starterDeckId,
+            name: "기본 폴더",
+            cards: [
+              {
+                id: uid("card"),
+                front: "apple",
+                back: "사과",
+                stats: { known: 0, unknown: 0, lastResult: null },
+              },
+              {
+                id: uid("card"),
+                front: "planet",
+                back: "행성",
+                stats: { known: 0, unknown: 0, lastResult: null },
+              },
+              {
+                id: uid("card"),
+                front: "gratitude",
+                back: "감사함",
+                stats: { known: 0, unknown: 0, lastResult: null },
+              },
+            ],
+          },
+        ];
+      }
+
+      function makeDefaultState() {
+        const decks = makeStarterDecks();
+        return {
+          decks,
+          selectedDeckId: decks[0].id,
+          editorCardId: null,
+          study: {
+            deckId: decks[0].id,
+            queue: [],
+            currentIndex: 0,
+            flipped: false,
+            shuffle: false,
+            wrongOnly: false,
+            answered: {},
+            wrongIds: [],
+          },
+        };
+      }
+
+      function loadState() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (!saved) {
+            return makeDefaultState();
+          }
+          return JSON.parse(saved);
+        } catch (error) {
+          return makeDefaultState();
+        }
+      }
+
+      function saveState() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+
+      function sanitizeCard(card) {
+        return {
+          id: card.id || uid("card"),
+          front: String(card.front || ""),
+          back: String(card.back || ""),
+          stats: {
+            known: Number(card.stats?.known) || 0,
+            unknown: Number(card.stats?.unknown) || 0,
+            lastResult:
+              card.stats?.lastResult === "known" || card.stats?.lastResult === "unknown"
+                ? card.stats.lastResult
+                : null,
+          },
+        };
+      }
+
+      function repairState() {
+        if (!Array.isArray(state.decks) || !state.decks.length) {
+          state = makeDefaultState();
+        }
+
+        state.decks = state.decks.map((deck) => ({
+          id: deck.id || uid("deck"),
+          name: String(deck.name || "폴더"),
+          cards: Array.isArray(deck.cards) ? deck.cards.map(sanitizeCard) : [],
+        }));
+
+        if (!state.decks.some((deck) => deck.id === state.selectedDeckId)) {
+          state.selectedDeckId = state.decks[0].id;
+        }
+
+        state.study = {
+          deckId: state.study?.deckId || state.selectedDeckId,
+          queue: Array.isArray(state.study?.queue) ? state.study.queue : [],
+          currentIndex: Number(state.study?.currentIndex) || 0,
+          flipped: Boolean(state.study?.flipped),
+          shuffle: Boolean(state.study?.shuffle),
+          wrongOnly: Boolean(state.study?.wrongOnly),
+          answered:
+            state.study?.answered && typeof state.study.answered === "object"
+              ? state.study.answered
+              : {},
+          wrongIds: Array.isArray(state.study?.wrongIds) ? state.study.wrongIds : [],
+        };
+
+        if (!state.decks.some((deck) => deck.id === state.study.deckId)) {
+          state.study.deckId = state.selectedDeckId;
+        }
+
+        if (!getSelectedDeck()) {
+          state.selectedDeckId = state.decks[0].id;
+          state.study.deckId = state.selectedDeckId;
+        }
+
+        const deck = getSelectedDeck();
+        if (!deck) {
+          return;
+        }
+
+        const validIds = new Set(deck.cards.map((card) => card.id));
+        state.study.queue = state.study.queue.filter((id) => validIds.has(id));
+        state.study.wrongIds = state.study.wrongIds.filter((id) => validIds.has(id));
+        state.study.answered = Object.fromEntries(
+          Object.entries(state.study.answered).filter(([id]) => validIds.has(id))
+        );
+        state.study.currentIndex = Math.min(state.study.currentIndex, state.study.queue.length);
+
+        if (!state.study.queue.length && deck.cards.length) {
+          restartStudy({ preserveWrongMemory: true });
+          return;
+        }
+
+        saveState();
+      }
+
+      function getSelectedDeck() {
+        return state.decks.find((deck) => deck.id === state.selectedDeckId) || null;
+      }
+
+      function getCurrentDeckCards(deck = getSelectedDeck()) {
+        return deck ? deck.cards : [];
+      }
+
+      function getCurrentCard() {
+        const deck = getSelectedDeck();
+        if (!deck) {
+          return null;
+        }
+        const currentId = state.study.queue[state.study.currentIndex];
+        return deck.cards.find((card) => card.id === currentId) || null;
+      }
+
+      function getWrongPool(deck) {
+        const fromSession =
+          state.study.deckId === deck.id ? state.study.wrongIds.filter(Boolean) : [];
+        const fromHistory = deck.cards
+          .filter((card) => card.stats.lastResult === "unknown")
+          .map((card) => card.id);
+        return [...new Set([...fromSession, ...fromHistory])];
+      }
+
+      function shuffleArray(items) {
+        const copy = items.slice();
+        for (let index = copy.length - 1; index > 0; index -= 1) {
+          const randomIndex = Math.floor(Math.random() * (index + 1));
+          [copy[index], copy[randomIndex]] = [copy[randomIndex], copy[index]];
+        }
+        return copy;
+      }
+
+      function restartStudy(options = {}) {
+        const deck = getSelectedDeck();
+        if (!deck) {
+          return;
+        }
+
+        const preserveWrongMemory = options.preserveWrongMemory !== false;
+        let wrongPool = preserveWrongMemory ? getWrongPool(deck) : [];
+
+        if (!preserveWrongMemory) {
+          wrongPool = [];
+        }
+
+        let cards = deck.cards.slice();
+        if (state.study.wrongOnly) {
+          const wrongSet = new Set(wrongPool);
+          cards = cards.filter((card) => wrongSet.has(card.id));
+        }
+
+        if (state.study.shuffle) {
+          cards = shuffleArray(cards);
+        }
+
+        state.study.deckId = deck.id;
+        state.study.queue = cards.map((card) => card.id);
+        state.study.currentIndex = 0;
+        state.study.flipped = false;
+        state.study.answered = {};
+        state.study.wrongIds = wrongPool;
+
+        saveAndRender();
+      }
+
+      function answerCurrentCard(result) {
+        const deck = getSelectedDeck();
+        const card = getCurrentCard();
+        if (!deck || !card) {
+          return;
+        }
+
+        if (result === "known") {
+          card.stats.known += 1;
+          card.stats.lastResult = "known";
+          state.study.wrongIds = state.study.wrongIds.filter((id) => id !== card.id);
+        } else {
+          card.stats.unknown += 1;
+          card.stats.lastResult = "unknown";
+          if (!state.study.wrongIds.includes(card.id)) {
+            state.study.wrongIds.push(card.id);
+          }
+        }
+
+        state.study.answered[card.id] = result;
+        state.study.flipped = false;
+
+        if (state.study.currentIndex < state.study.queue.length) {
+          state.study.currentIndex += 1;
+        }
+
+        saveAndRender();
+      }
+
+      function saveAndRender(keepFocus = true) {
+        saveState();
+        render(keepFocus);
+      }
+
+      function render(keepFocus = true) {
+        renderDecks();
+        renderStudy();
+        renderStats();
+        renderCardList();
+        renderEditorForm(keepFocus);
+      }
+
+      function renderDecks() {
+        const selectedDeck = getSelectedDeck();
+        renameDeckBtn.disabled = !selectedDeck;
+        deleteDeckBtn.disabled = !selectedDeck;
+
+        deckList.innerHTML = state.decks
+          .map((deck) => {
+            const activeClass = deck.id === state.selectedDeckId ? "active" : "";
+            return `
+              <button class="deck-item ${activeClass}" data-deck-id="${deck.id}" type="button">
+                <strong>${escapeHtml(deck.name)}</strong>
+                <small>${deck.cards.length}장 저장됨</small>
+              </button>
+            `;
+          })
+          .join("");
+      }
+
+      function renderStudy() {
+        const deck = getSelectedDeck();
+        const currentCard = getCurrentCard();
+        const queueLength = state.study.queue.length;
+        const completedCount = Math.min(state.study.currentIndex, queueLength);
+        const progressPercent = queueLength ? (completedCount / queueLength) * 100 : 0;
+        const sessionKnown = Object.values(state.study.answered).filter((value) => value === "known")
+          .length;
+        const sessionUnknown = Object.values(state.study.answered).filter(
+          (value) => value === "unknown"
+        ).length;
+
+        statusRow.innerHTML = `
+          <span class="pill">${escapeHtml(deck?.name || "폴더 없음")}</span>
+          <span class="pill ${state.study.shuffle ? "active" : ""}">랜덤 ${
+            state.study.shuffle ? "켜짐" : "꺼짐"
+          }</span>
+          <span class="pill ${state.study.wrongOnly ? "active" : ""}">오답 복습 ${
+            state.study.wrongOnly ? "중" : "아님"
+          }</span>
+        `;
+
+        progressLabel.textContent = `진도 ${completedCount} / ${queueLength}`;
+        sessionLabel.textContent = `앎 ${sessionKnown} · 모름 ${sessionUnknown}`;
+        progressFill.style.width = `${progressPercent}%`;
+
+        shuffleToggle.classList.toggle("active", state.study.shuffle);
+        wrongOnlyToggle.classList.toggle("active", state.study.wrongOnly);
+
+        const isCompleted = queueLength > 0 && state.study.currentIndex >= queueLength;
+        const hasCards = deck && deck.cards.length > 0;
+        const noWrongCards = state.study.wrongOnly && queueLength === 0;
+
+        if (!hasCards) {
+          studyCard.dataset.empty = "true";
+          studyCard.innerHTML = `
+            <div>
+              <strong class="card-content">아직 카드가 없어요.</strong>
+              <p class="empty-note">아래에서 첫 카드를 추가하면 바로 학습을 시작할 수 있어요.</p>
+            </div>
+          `;
+        } else if (noWrongCards) {
+          studyCard.dataset.empty = "true";
+          studyCard.innerHTML = `
+            <div>
+              <strong class="card-content">다시 볼 오답이 없어요.</strong>
+              <p class="empty-note">오답만 다시 보기가 켜져 있지만 현재 복습할 카드가 없어요.</p>
+            </div>
+          `;
+        } else if (isCompleted) {
+          studyCard.dataset.empty = "true";
+          studyCard.innerHTML = `
+            <div>
+              <span class="card-side">SESSION COMPLETE</span>
+              <strong class="card-content">이번 라운드를 끝냈어요.</strong>
+              <p class="card-back-hint">세션 다시 시작을 누르거나, 오답만 다시 보기로 바로 복습할 수 있어요.</p>
+            </div>
+          `;
+        } else if (currentCard) {
+          studyCard.dataset.empty = "false";
+          studyCard.innerHTML = `
+            <div>
+              <span class="card-side">${state.study.flipped ? "BACK" : "FRONT"}</span>
+              <div class="card-content">${escapeHtml(
+                state.study.flipped ? currentCard.back : currentCard.front
+              )}</div>
+            </div>
+            <p class="card-back-hint">${
+              state.study.flipped
+                ? "한 번 더 누르면 앞면으로 돌아가요."
+                : "카드를 누르거나 앞/뒤 뒤집기를 눌러 답을 볼 수 있어요."
+            }</p>
+          `;
+        }
+
+        flipBtn.disabled = !currentCard;
+        unknownBtn.disabled = !currentCard;
+        knownBtn.disabled = !currentCard;
+        restartStudyBtn.disabled = !hasCards;
+      }
+
+      function renderStats() {
+        const deck = getSelectedDeck();
+        if (!deck) {
+          statGrid.innerHTML = "";
+          studyHint.textContent = "폴더를 고르면 학습 현황이 여기에 보여요.";
+          return;
+        }
+
+        const totalCards = deck.cards.length;
+        const knownTotal = deck.cards.reduce((sum, card) => sum + card.stats.known, 0);
+        const unknownTotal = deck.cards.reduce((sum, card) => sum + card.stats.unknown, 0);
+        const wrongReviewCount = getWrongPool(deck).length;
+
+        statGrid.innerHTML = `
+          <div class="stat-card">
+            <span>폴더 카드</span>
+            <strong>${totalCards}</strong>
+          </div>
+          <div class="stat-card">
+            <span>앎 누적</span>
+            <strong>${knownTotal}</strong>
+          </div>
+          <div class="stat-card">
+            <span>모름 누적</span>
+            <strong>${unknownTotal}</strong>
+          </div>
+        `;
+
+        if (!deck.cards.length) {
+          studyHint.textContent = "이 폴더는 아직 비어 있어요. 카드를 추가하면 바로 저장돼요.";
+          return;
+        }
+
+        if (state.study.wrongOnly && !state.study.queue.length) {
+          studyHint.textContent = "현재 오답 복습 모드예요. 아직 다시 볼 카드가 없어요.";
+          return;
+        }
+
+        if (wrongReviewCount) {
+          studyHint.textContent = `지금 바로 다시 볼 오답 카드가 ${wrongReviewCount}장 있어요.`;
+        } else {
+          studyHint.textContent = "현재 기록 기준으로 다시 볼 오답 카드가 없어요.";
+        }
+      }
+
+      function renderCardList() {
+        const deck = getSelectedDeck();
+        if (!deck || !deck.cards.length) {
+          cardList.innerHTML = `
+            <div class="empty-box">
+              <strong>저장된 카드가 아직 없어요.</strong>
+              <p class="empty-note">앞면과 뒷면을 입력해서 첫 카드를 만들어봐요.</p>
+            </div>
+          `;
+          return;
+        }
+
+        cardList.innerHTML = deck.cards
+          .map(
+            (card) => `
+              <article class="card-row">
+                <strong>${escapeHtml(card.front)}</strong>
+                <p>${escapeHtml(card.back)}</p>
+                <small>앎 ${card.stats.known} · 모름 ${card.stats.unknown}</small>
+                <div class="card-row-actions">
+                  <button
+                    class="mini-button button-soft"
+                    type="button"
+                    data-action="edit"
+                    data-card-id="${card.id}"
+                  >
+                    수정
+                  </button>
+                  <button
+                    class="mini-button button-danger"
+                    type="button"
+                    data-action="delete"
+                    data-card-id="${card.id}"
+                  >
+                    삭제
+                  </button>
+                </div>
+              </article>
+            `
+          )
+          .join("");
+      }
+
+      function renderEditorForm(keepFocus = true) {
+        const deck = getSelectedDeck();
+        const card = deck?.cards.find((item) => item.id === state.editorCardId) || null;
+        saveCardBtn.textContent = card ? "카드 수정 저장" : "카드 저장";
+        cancelEditBtn.textContent = card ? "수정 취소" : "입력 초기화";
+
+        const activeElementId = keepFocus ? document.activeElement?.id : null;
+
+        frontInput.value = card ? card.front : "";
+        backInput.value = card ? card.back : "";
+
+        if (activeElementId === "frontInput") {
+          frontInput.focus();
+        } else if (activeElementId === "backInput") {
+          backInput.focus();
+        }
+      }
+
+      function escapeHtml(value) {
+        return String(value)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+      }
+    </script>
+  </body>
+</html>
